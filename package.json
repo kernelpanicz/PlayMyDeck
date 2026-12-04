@@ -18,7 +18,7 @@
     "build:node": "node scripts/build.mjs",
     "start": "bun backend/src/index.ts",
     "start:node": "node --import tsx backend/src/index.ts",
-    "typecheck": "bun x tsc --noEmit -p backend/tsconfig.json && bun x tsc --noEmit -p frontend/tsconfig.json",
+    "typecheck": "bun backend/node_modules/typescript/bin/tsc --noEmit -p backend/tsconfig.json && bun backend/node_modules/typescript/bin/tsc --noEmit -p frontend/tsconfig.json",
     "test": "bun scripts/e2e.mjs",
     "test:e2e": "bun scripts/e2e.mjs",
     "agent:test": "bun scripts/agent-sim.mjs"

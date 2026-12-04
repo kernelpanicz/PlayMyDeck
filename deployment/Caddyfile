@@ -1,0 +1,18 @@
+# Caddy reverse proxy for PlayMyDeck (automatic HTTPS).
+# Caddy sets X-Forwarded-Proto and proxies WebSocket upgrades automatically.
+# Run the PlayMyDeck server on 127.0.0.1:8787 behind this.
+
+deck.playmy.net {
+	encode zstd gzip
+
+	reverse_proxy 127.0.0.1:8787 {
+		header_up Host {host}
+		header_up X-Forwarded-Proto {scheme}
+		header_up X-Forwarded-For {remote_host}
+	}
+
+	# H.264 frames are binary WebSocket messages, not HTTP bodies.
+	request_body {
+		max_size 128KB
+	}
+}

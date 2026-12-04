@@ -1,0 +1,22 @@
+[Unit]
+Description=PlayMyDeck guest agent (capture and input for the virtual Steam Deck)
+Documentation=https://github.com/kernelpanicz/PlayMyDeck
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+# The agent needs /dev/uinput and CAP_SYS_ADMIN for kmsgrab, so it runs as root
+# inside this throwaway VM. It only makes one outbound connection to the host.
+User=root
+Environment=PYTHONUNBUFFERED=1
+Environment=DISPLAY=:0
+ExecStart=/usr/bin/python3 /opt/playmydeck/playmydeck_agent.py --config /etc/playmydeck/agent.json
+Restart=always
+RestartSec=3
+# Keep the process alive across session switches; the VM is the only workload.
+KillMode=mixed
+TimeoutStopSec=10
+
+[Install]
+WantedBy=multi-user.target

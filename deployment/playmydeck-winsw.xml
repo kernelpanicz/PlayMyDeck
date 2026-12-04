@@ -1,0 +1,31 @@
+<!--
+  WinSW service definition for the PlayMyDeck host.
+  Rename this file and winsw.exe to PlayMyDeck.exe in the project root, then:
+    PlayMyDeck.exe install
+    PlayMyDeck.exe start
+  Run as the Windows user that owns the VMware VMs and can run vmrun; a
+  LocalSystem service may not see that user's VMware preferences. Store the
+  service account password with the service manager, never in this file.
+-->
+<service>
+  <id>PlayMyDeck</id>
+  <name>PlayMyDeck</name>
+  <description>Shared virtual Steam Deck host server</description>
+
+  <executable>%BASE%\bun.exe</executable>
+  <arguments>backend\src\index.ts</arguments>
+  <workingdirectory>%BASE%</workingdirectory>
+
+  <env name="NODE_ENV" value="production"/>
+  <!-- PMD_MODE, PUBLIC_ORIGIN, VMX_PATH and the rest come from %BASE%\.env -->
+
+  <logpath>%BASE%\logs</logpath>
+  <log mode="roll-by-size">
+    <sizeThreshold>10485760</sizeThreshold>
+    <keepFiles>5</keepFiles>
+  </log>
+
+  <onfailure action="restart" delay="10 sec"/>
+  <stoptimeout>20sec</stoptimeout>
+  <startmode>Automatic</startmode>
+</service>

@@ -10,3 +10,6 @@ Thumbs.db
 .vite/
 coverage/
 *.tsbuildinfo
+__pycache__/
+*.pyc
+data-e2e/

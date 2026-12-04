@@ -1,0 +1,24 @@
+# systemd unit for running the PlayMyDeck host on Linux.
+# Build first with `bun run build`, install to /opt/playmydeck, and make sure the
+# service user can run VMware Workstation's vmrun and read the VM files.
+[Unit]
+Description=PlayMyDeck host server
+Documentation=https://github.com/kernelpanicz/PlayMyDeck
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=playmydeck
+Group=playmydeck
+WorkingDirectory=/opt/playmydeck
+EnvironmentFile=/opt/playmydeck/.env
+ExecStart=/usr/local/bin/bun backend/src/index.ts
+Restart=always
+RestartSec=5
+TimeoutStopSec=20
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

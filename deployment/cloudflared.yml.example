@@ -1,0 +1,16 @@
+# Cloudflare Tunnel for PlayMyDeck.
+# Copy to C:\Users\<you>\.cloudflared\config.yml and replace the placeholders.
+#   cloudflared tunnel login
+#   cloudflared tunnel create playmydeck
+#   cloudflared tunnel route dns playmydeck deck.playmy.net
+#   cloudflared service install
+tunnel: REPLACE_WITH_TUNNEL_UUID
+credentials-file: C:\Users\you\.cloudflared\REPLACE_WITH_TUNNEL_UUID.json
+
+ingress:
+  - hostname: deck.playmy.net
+    service: http://127.0.0.1:8787
+    originRequest:
+      connectTimeout: 30s
+      noHappyEyeballs: false
+  - service: http_status:404

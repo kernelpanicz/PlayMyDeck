@@ -1,0 +1,20 @@
+{
+  "host": "192.168.237.1",
+  "port": 8790,
+  "token": "PASTE-THE-TOKEN-FROM-THE-ADMIN-DASHBOARD",
+  "mouseScale": 1.0,
+  "video": {
+    "backend": "auto",
+    "display": ":0",
+    "width": 1280,
+    "height": 800,
+    "fps": 60,
+    "bitrateKbps": 5000,
+    "keyframeIntervalMs": 1000,
+    "encoder": "libx264"
+  },
+  "sessionSwitch": {
+    "gaming": "steamos-session-select gamescope",
+    "desktop": "steamos-session-select plasma"
+  }
+}
