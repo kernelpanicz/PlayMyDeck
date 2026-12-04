@@ -305,7 +305,6 @@ export type ServerMessage =
     }
   | { type: 'chat.message'; message: ChatMessage }
   | { type: 'chat.deleted'; id: string; by: string }
-  | { type: 'chat.replaced'; messages: ChatMessage[] }
   | { type: 'notify'; kind: NotifyKind; message: string; endsAt?: number | null }
   | { type: 'stream.info'; stream: StreamInfo }
   | { type: 'error'; code: string; message: string }

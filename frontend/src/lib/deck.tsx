@@ -96,6 +96,7 @@ export function DeckProvider({ children }: { children: React.ReactNode }) {
   const nicknameRef = useRef(nickname);
   nicknameRef.current = nickname;
   const socketRef = useRef<WebSocket | null>(null);
+  const keyframeRef = useRef(0);
   const retryRef = useRef(0);
   const stoppedRef = useRef(false);
   const wantsVideoRef = useRef(false);
@@ -345,7 +346,12 @@ export function DeckProvider({ children }: { children: React.ReactNode }) {
         wantsVideoRef.current = false;
         sendRaw({ type: 'stream.unsubscribe' });
       },
-      requestKeyframe: () => sendRaw({ type: 'stream.request-keyframe' }),
+      requestKeyframe: () => {
+        const now = Date.now();
+        if (now - keyframeRef.current < 2000) return;
+        keyframeRef.current = now;
+        sendRaw({ type: 'stream.request-keyframe' });
+      },
       releaseInput: () => sendRaw({ type: 'input.release' }),
       sendInput: (events: InputEvent[]) => {
         if (events.length > 0) sendRaw({ type: 'input', events });

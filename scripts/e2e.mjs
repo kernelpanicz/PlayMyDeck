@@ -168,7 +168,9 @@ class WsClient {
 
   async connect() {
     await new Promise((resolve, reject) => {
-      const ws = new WebSocket(WS_BASE, { headers: this.cookie ? { Cookie: this.cookie } : {} });
+      const headers = { Origin: BASE };
+      if (this.cookie) headers.Cookie = this.cookie;
+      const ws = new WebSocket(WS_BASE, { headers });
       this.ws = ws;
       const timer = setTimeout(() => reject(new Error(`${this.name}: websocket open timeout`)), 8000);
       ws.on('open', () => {
@@ -308,6 +310,26 @@ async function main() {
 
     const adminCookie = await adminLogin();
     check('admin login sets a session cookie', adminCookie.includes('pmd_admin'));
+
+    const evilOriginStatus = await new Promise((resolve) => {
+      const socket = new WebSocket(WS_BASE, { headers: { Origin: 'https://evil.example' } });
+      const timer = setTimeout(() => resolve(-2), 5000);
+      socket.on('unexpected-response', (_request, response) => {
+        clearTimeout(timer);
+        socket.terminate();
+        resolve(response.statusCode);
+      });
+      socket.on('open', () => {
+        clearTimeout(timer);
+        socket.close();
+        resolve(0);
+      });
+      socket.on('error', () => {
+        clearTimeout(timer);
+        resolve(-1);
+      });
+    });
+    check('cross-origin WebSocket upgrade is refused', evilOriginStatus === 403, `got ${evilOriginStatus}`);
 
     const initial = await adminState(adminCookie);
     check('admin dashboard state loads', Boolean(initial.settings));

@@ -75,7 +75,6 @@ type Listeners = {
   sessionEnd: [session: CurrentSession, reason: string];
   chat: [message: ChatMessage];
   chatDeleted: [id: string, by: string];
-  chatReplaced: [messages: ChatMessage[]];
   settings: [settings: Settings];
 };
 
@@ -367,9 +366,6 @@ export class DeckState {
     if (nickname.startsWith('!')) throw new DeckError('bad-nickname', nickname.slice(1));
     if (this.data.current?.viewerId === viewerId) {
       throw new DeckError('already-playing', 'You already have the deck. Finish your turn first.');
-    }
-    if (this.data.current && !this.data.current.claimed) {
-      // The claim window belongs to someone else; joining is still fine.
     }
     if (this.isMuted(viewerId)) {
       throw new DeckError('muted', 'You are muted and cannot join the queue right now.');
@@ -863,7 +859,7 @@ export class DeckState {
   clearChat(): void {
     this.data.chat = [];
     this.saveNow();
-    this.events.emit('chatReplaced', []);
+    this.events.emit('change', 'chat.clear');
   }
 
   rememberNickname(viewerId: string, nickname: string): void {

@@ -42,6 +42,8 @@ interface Client {
   chatWindowStart: number;
   messageWindowStart: number;
   messageCount: number;
+  lastKeyframeAt: number;
+  lastReplayAt: number;
   stats: { fps: number; dropped: number; decodeMs: number; at: number } | null;
 }
 
@@ -82,7 +84,6 @@ export class Hub {
     deck.events.on('release', (viewerId, reason) => deps.gateway.releaseAll(viewerId, reason));
     deck.events.on('chat', (message) => this.broadcast({ type: 'chat.message', message }, true));
     deck.events.on('chatDeleted', (id, by) => this.broadcast({ type: 'chat.deleted', id, by }, true));
-    deck.events.on('chatReplaced', () => this.scheduleSnapshot());
     deck.events.on('settings', () => this.scheduleSnapshot());
   }
 
@@ -175,6 +176,8 @@ export class Hub {
       chatWindowStart: Date.now(),
       messageWindowStart: Date.now(),
       messageCount: 0,
+      lastKeyframeAt: 0,
+      lastReplayAt: 0,
       stats: null,
     };
     this.clients.set(client.id, client);
@@ -325,17 +328,35 @@ export class Hub {
           break;
         }
         case 'stream.subscribe': {
+          const firstSubscribe = !client.video;
           client.video = true;
           this.send(client, { type: 'stream.info', stream: this.deps.streamInfo() });
-          for (const frame of this.deps.agent.gopFrames) this.sendBinary(client, frame);
+          // Replaying the GOP is useful for a new decoder, but must be
+          // idempotent and bounded: a spectator cannot amplify it by spamming
+          // subscribe or by not reading the socket.
+          const now = Date.now();
+          if ((firstSubscribe || now - client.lastReplayAt > 2000) && client.ws.bufferedAmount < BACKPRESSURE_BYTES) {
+            client.lastReplayAt = now;
+            for (const frame of this.deps.agent.gopFrames) {
+              if (client.ws.bufferedAmount > BACKPRESSURE_BYTES) break;
+              this.sendBinary(client, frame);
+            }
+          }
           break;
         }
         case 'stream.unsubscribe':
           client.video = false;
           break;
-        case 'stream.request-keyframe':
-          this.deps.agent.requestKeyframe(true);
+        case 'stream.request-keyframe': {
+          // Browser keyframe requests are advisory and per-client throttled;
+          // force-restarting the encoder on demand would let any spectator
+          // disturb the stream.
+          const now = Date.now();
+          if (now - client.lastKeyframeAt < 3000) break;
+          client.lastKeyframeAt = now;
+          this.deps.agent.requestKeyframe();
           break;
+        }
         case 'stream.stats': {
           const fps = Number(message.fps);
           const dropped = Number(message.droppedFrames);

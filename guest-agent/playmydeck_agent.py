@@ -873,6 +873,11 @@ class Capture:
 
             if not self.running or self.link.closed.is_set():
                 return
+            if self.restart.is_set():
+                # A keyframe request or a quality change intentionally stopped
+                # the encoder; that is not a capture failure and must not cause
+                # a false error or a backend fallback.
+                continue
             lived = time.monotonic() - started
             self.state = "error"
             self._error(f"Capture backend '{backend}' stopped; check the agent log.")
