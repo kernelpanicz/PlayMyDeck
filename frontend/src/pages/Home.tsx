@@ -13,8 +13,8 @@ import { InputSettings } from '../components/InputSettings';
 
 const STEPS = [
   {
-    title: 'Watch the real deck',
-    body: 'The screen is captured from the Bazzite VM and encoded once for every viewer.',
+    title: 'Watch the deck',
+    body: 'The host relays the H.264 screen encoded by the guest. In development mode this is a labelled simulation.',
   },
   {
     title: 'Join the queue',
@@ -41,7 +41,7 @@ const FEATURES = [
   },
   {
     title: 'Fair turns',
-    body: 'Five-minute sessions, a 20-second claim window and automatic release of every held button.',
+    body: 'Server-timed sessions, a claim window and automatic release of every held button.',
   },
 ];
 
@@ -71,8 +71,9 @@ export function Home() {
             Your turn on a <span className="grad-text">Steam Deck</span>, from any browser.
           </h1>
           <p className="hero-sub">
-            Watch a real Bazzite KDE Plasma virtual machine running on VMware Workstation, join the
-            public queue, then take the controller. No install, no account, no physical Deck.
+            {snapshot?.server.simulated
+              ? 'This development preview shows a clearly labelled simulation of the deck. In live mode it streams a real Bazzite KDE Plasma VM on VMware Workstation — join the queue and take the controller. No install, no account, no physical Deck.'
+              : 'Watch a real Bazzite KDE Plasma virtual machine running on VMware Workstation, join the public queue, then take the controller. No install, no account, no physical Deck.'}
           </p>
           <div className="hero-chips">
             <span className="hero-chip">

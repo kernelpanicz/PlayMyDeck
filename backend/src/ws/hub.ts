@@ -25,7 +25,7 @@ import { log } from '../log';
 import type { DeckState, DeckError } from '../queue/deckState';
 import type { InputGateway } from '../input/gateway';
 import type { AgentLink } from '../stream/agentLink';
-import { isAdmin, parseCookies, readViewerCookie, signToken, viewerCookieValue, verifyToken } from '../security/auth';
+import { isAdmin, originAllowed, parseCookies, readViewerCookie, signToken, viewerCookieValue, verifyToken } from '../security/auth';
 import { randomId, sanitizeNickname } from '../util';
 
 interface Client {
@@ -128,6 +128,11 @@ export class Hub {
 
   handleUpgrade(req: IncomingMessage, socket: Duplex, head: Buffer): void {
     const ip = clientIp(req);
+    const origin = typeof req.headers.origin === 'string' ? req.headers.origin : undefined;
+    if (!upgradeOriginAllowed(req, origin)) {
+      rejectUpgrade(socket, 403, 'Cross-origin WebSocket refused.');
+      return;
+    }
     if (this.clients.size >= this.deps.maxViewers) {
       rejectUpgrade(socket, 503, 'The deck is at capacity. Try again in a moment.');
       return;
@@ -215,6 +220,11 @@ export class Hub {
     if (remaining <= 1) this.ipConnections.delete(client.ip);
     else this.ipConnections.set(client.ip, remaining - 1);
     if (!this.hasViewer(client.viewerId, '')) {
+      // Release held input the moment the controlling viewer is gone, without
+      // waiting for the grace period. Spectators cannot release another player.
+      if (this.deps.deck.canControl(client.viewerId)) {
+        this.deps.gateway.releaseAll(client.viewerId, 'viewer disconnected');
+      }
       this.deps.deck.markAbsent(client.viewerId);
       this.chatWindows.delete(client.viewerId);
     }
@@ -568,15 +578,6 @@ export class Hub {
     }
   }
 
-  /** Sends the current keyframe group to one viewer (called on subscribe). */
-  sendGop(viewerId: string): void {
-    const frames = this.deps.agent.gopFrames;
-    for (const client of this.clients.values()) {
-      if (client.viewerId !== viewerId || !client.video) continue;
-      for (const frame of frames) this.sendBinary(client, frame);
-    }
-  }
-
   clientDecodeSummary(): { clients: number; avgFps: number; avgDropped: number; avgDecodeMs: number } | null {
     const now = Date.now();
     const recent = [...this.clients.values()]
@@ -594,18 +595,44 @@ export class Hub {
   }
 }
 
+function isLoopback(address: string | undefined): boolean {
+  if (!address) return false;
+  return (
+    address === '127.0.0.1' ||
+    address === '::1' ||
+    address === '::ffff:127.0.0.1' ||
+    address.startsWith('127.')
+  );
+}
+
+function upgradeOriginAllowed(req: IncomingMessage, origin: string | undefined): boolean {
+  if (!origin) return true; // non-browser clients such as the e2e harness
+  if (originAllowed(origin, config.allowedOrigins)) return true;
+  const host = req.headers.host;
+  if (!host) return false;
+  const forwarded = String(req.headers['x-forwarded-proto'] ?? '').split(',')[0]?.trim();
+  return origin.replace(/\/+$/, '') === `${forwarded || 'http'}://${host}`;
+}
+
 export function clientIp(req: IncomingMessage): string {
-  const cf = req.headers['cf-connecting-ip'];
-  if (typeof cf === 'string' && cf.trim()) return cf.trim();
-  const forwarded = req.headers['x-forwarded-for'];
-  if (typeof forwarded === 'string' && forwarded.trim()) return forwarded.split(',')[0]!.trim();
-  return req.socket.remoteAddress ?? 'unknown';
+  const socketAddress = req.socket.remoteAddress ?? 'unknown';
+  // Forwarded headers are only trustworthy when the request came from a local
+  // proxy (Cloudflare Tunnel, nginx, Caddy). Direct remote clients cannot spoof
+  // their address to evade login throttling.
+  if (isLoopback(socketAddress)) {
+    const cf = req.headers['cf-connecting-ip'];
+    if (typeof cf === 'string' && cf.trim()) return cf.trim();
+    const forwarded = req.headers['x-forwarded-for'];
+    if (typeof forwarded === 'string' && forwarded.trim()) return forwarded.split(',')[0]!.trim();
+  }
+  return socketAddress;
 }
 
 function rejectUpgrade(socket: Duplex, status: number, message: string): void {
   const body = JSON.stringify({ error: message });
+  const reason = status === 503 ? 'Service Unavailable' : status === 403 ? 'Forbidden' : 'Too Many Requests';
   socket.write(
-    `HTTP/1.1 ${status} ${status === 503 ? 'Service Unavailable' : 'Too Many Requests'}\r\n` +
+    `HTTP/1.1 ${status} ${reason}\r\n` +
       'Content-Type: application/json\r\n' +
       `Content-Length: ${Buffer.byteLength(body)}\r\n` +
       'Connection: close\r\n\r\n' +

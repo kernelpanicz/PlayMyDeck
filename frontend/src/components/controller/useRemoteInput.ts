@@ -229,20 +229,22 @@ export function useRemoteInput(settings: InputSettings): RemoteInput {
     const onKeyDown = (event: KeyboardEvent): void => {
       if (isTypingTarget(event.target)) return;
       if (event.code === 'Escape') return;
-      if (MOVEMENT_CODES.includes(event.code as (typeof MOVEMENT_CODES)[number])) {
-        if (!movementRef.current.has(event.code)) {
-          movementRef.current.add(event.code);
-          applyMovement();
-        }
-        event.preventDefault();
-        return;
-      }
+      // In desktop pointer mode every key, including WASD, is typed into the
+      // guest. Gamepad movement is only used in gamepad mode.
       if (pointerMode) {
         if (event.repeat) return;
         if (/^(Key[A-Z]|Digit[0-9]|F[1-9]|F1[0-2]|Arrow(Up|Down|Left|Right)|Space|Enter|Escape|Tab|Backspace|Shift(Left|Right)|Control(Left|Right)|Alt(Left|Right)|Meta(Left|Right)|Backquote|Minus|Equal|Bracket(Left|Right)|Semicolon|Quote|Comma|Period|Slash|Backslash)$/.test(event.code)) {
           enqueue({ t: 'key', c: event.code, v: true });
           event.preventDefault();
         }
+        return;
+      }
+      if (MOVEMENT_CODES.includes(event.code as (typeof MOVEMENT_CODES)[number])) {
+        if (!movementRef.current.has(event.code)) {
+          movementRef.current.add(event.code);
+          applyMovement();
+        }
+        event.preventDefault();
         return;
       }
       const button = keyMap.get(event.code);
@@ -254,13 +256,13 @@ export function useRemoteInput(settings: InputSettings): RemoteInput {
     };
 
     const onKeyUp = (event: KeyboardEvent): void => {
+      if (pointerMode) {
+        enqueue({ t: 'key', c: event.code, v: false });
+        return;
+      }
       if (MOVEMENT_CODES.includes(event.code as (typeof MOVEMENT_CODES)[number])) {
         movementRef.current.delete(event.code);
         applyMovement();
-        return;
-      }
-      if (pointerMode) {
-        enqueue({ t: 'key', c: event.code, v: false });
         return;
       }
       const button = held.get(event.code) ?? keyMap.get(event.code);

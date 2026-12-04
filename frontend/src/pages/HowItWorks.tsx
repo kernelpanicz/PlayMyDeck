@@ -7,7 +7,7 @@ const STEPS = [
   },
   {
     title: 'Watch the virtual deck',
-    body: 'The live player shows the actual Bazzite KDE Plasma guest running on the server, captured from the VM display.',
+    body: 'In live mode the player shows the actual Bazzite KDE Plasma guest, captured from the VM display. The development preview is a labelled simulation.',
   },
   {
     title: 'Choose a nickname',
@@ -23,7 +23,7 @@ const STEPS = [
   },
   {
     title: 'Claim your controller',
-    body: 'You get a 20-second claim window. If you do not claim, the deck moves to the next player automatically.',
+    body: 'You get a short claim window. If you do not claim, the deck moves to the next player automatically.',
   },
   {
     title: 'Play remotely',
@@ -31,7 +31,7 @@ const STEPS = [
   },
   {
     title: 'Pass control on',
-    body: 'At five minutes the server ends the turn, releases every held button and starts the next player. The VM keeps running.',
+    body: 'When the turn timer ends, the server releases every held button and starts the next player. The VM keeps running.',
   },
 ];
 
@@ -106,7 +106,7 @@ export function HowItWorks() {
             <div className="arch-tags">
               <span>KDE Plasma</span>
               <span>uinput</span>
-              <span>GStreamer</span>
+              <span>ffmpeg · libx264</span>
             </div>
           </div>
         </div>

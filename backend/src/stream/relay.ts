@@ -26,7 +26,7 @@ export class StreamRelay {
     this.windowBytes += payload.length + BROWSER_FRAME_HEADER_BYTES;
     this.lastFrameAt = now;
     this.totalFrames += 1;
-    if (keyframe) this.encoder = this.encoder; // keyframes are tracked by the agent link
+    void keyframe; // keyframe statistics live in the agent link's GOP cache
 
     const elapsed = now - this.windowStart;
     if (elapsed >= 1000) {

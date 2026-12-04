@@ -9,7 +9,7 @@ account, no physical Deck.
 
 > **Honest status.** The application, queue, chat, admin dashboard, input
 > authorization and H.264 relay are implemented and verified by an automated
-> end-to-end suite (44 checks) against a guest-agent simulator. The guest agent
+> end-to-end suite (49 checks) against a guest-agent simulator. The guest agent
 > for Bazzite is implemented but **has not been run against the target VM from
 > this development machine**, and the production domain/TLS/VMware path has not
 > been verified here. See [What is verified](#what-is-verified) before trusting
@@ -156,7 +156,7 @@ Checked on this development machine (Windows, Bun 1.4.5):
 
 - Backend and frontend TypeScript typecheck; production Vite build (63 modules).
 - Production server boots, serves the SPA, `/api/health`, `/api/status`.
-- `scripts/e2e.mjs` — **44/44**: auth and cross-origin refusal, viewer cookies,
+- `scripts/e2e.mjs` — **49/49**: auth and cross-origin refusal, viewer cookies,
   queue order, claim window, spectator and unclaimed input rejection, authorized
   input delivery to the agent, analog values, H.264 frames and keyframes,
   real relay fps/bitrate, chat broadcast and rate limiting, server-side expiry,

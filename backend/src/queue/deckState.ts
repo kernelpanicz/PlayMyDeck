@@ -666,6 +666,7 @@ export class DeckState {
         if (
           !current.warnedEnding &&
           current.endsAt !== null &&
+          this.data.settings.sessionSeconds > 30 &&
           current.endsAt - now <= 30_000
         ) {
           current.warnedEnding = true;
@@ -778,9 +779,13 @@ export class DeckState {
       this.data.mutes = this.data.mutes.filter((mute) => mute.viewerId !== viewerId);
       this.events.emit('notify', viewerId, 'unmuted', 'You can chat again.');
     }
-    this.save();
     this.saveNow();
     this.events.emit('change', 'mutes');
+  }
+
+  /** Resolves a public queue entry id to its signed-cookie viewer id (admin use). */
+  viewerForEntry(entryId: string): string | null {
+    return this.data.queue.find((entry) => entry.id === entryId)?.viewerId ?? null;
   }
 
   private removeEntryFor(viewerId: string): void {

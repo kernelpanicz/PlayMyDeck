@@ -140,8 +140,8 @@ export function PlayerCard({ remote, pad, settings, onOpenSettings }: Props) {
                 <dd>{stream?.codecString ?? 'waiting'}</dd>
               </div>
               <div>
-                <dt>Client decode</dt>
-                <dd>{statsOpen ? 'live' : '—'}</dd>
+                <dt>Decoder</dt>
+                <dd>WebCodecs · this browser</dd>
               </div>
               <div>
                 <dt>Control latency</dt>

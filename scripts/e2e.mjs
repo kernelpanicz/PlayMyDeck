@@ -449,6 +449,37 @@ async function main() {
     );
     check('skipped player is notified', kicked.kind === 'session_end');
 
+    // --- disconnect releases input immediately ----------------------------
+    const viewerE = await createViewer('E');
+    const e = await new WsClient('E', viewerE.cookie).connect();
+    clients.push(e);
+    e.send({ type: 'queue.join', nickname: 'drop-player' });
+    await e.waitFor(
+      (message) => message.type === 'snapshot' && Boolean(message.snapshot.you.session),
+      6000,
+      'E session',
+    );
+    e.send({ type: 'session.claim' });
+    await e.waitFor(
+      (message) => message.type === 'snapshot' && message.snapshot.you.session?.claimed,
+      5000,
+      'E claim',
+    );
+    const releasesBeforeDrop = agentReleaseCount();
+    e.send({ type: 'input', events: [{ t: 'btn', c: 'X', v: true }] });
+    await sleep(200);
+    e.close();
+    clients.splice(clients.indexOf(e), 1);
+    await waitFor(() => agentReleaseCount() > releasesBeforeDrop, 3000, 'disconnect release');
+    check('disconnecting the controlling viewer releases held input', true);
+    const duringGrace = await adminState(adminCookie);
+    check(
+      'turn still exists during the disconnect grace period',
+      duringGrace.queue.current?.nickname === 'drop-player',
+      String(duringGrace.queue.current?.nickname),
+    );
+    await adminPost(adminCookie, '/queue/end');
+
     // --- persistence across a restart -------------------------------------
     const viewerC = await createViewer('C');
     const c = await new WsClient('C', viewerC.cookie).connect();
@@ -475,6 +506,43 @@ async function main() {
       6000,
       'D queue position',
     );
+
+    // --- admin mute resolves a public queue entry to its viewer -----------
+    const viewerF = await createViewer('F');
+    const f = await new WsClient('F', viewerF.cookie).connect();
+    clients.push(f);
+    f.send({ type: 'queue.join', nickname: 'muter-player' });
+    await f.waitFor(
+      (message) => message.type === 'snapshot' && message.snapshot.you.queue?.position === 2,
+      6000,
+      'F queue position',
+    );
+    const withF = await adminState(adminCookie);
+    const fEntry = withF.queue.waiting.find((entry) => entry.nickname === 'muter-player');
+    f.clear();
+    const muteResult = await adminPost(adminCookie, '/mute', {
+      entryId: fEntry?.id,
+      nickname: 'muter-player',
+      muted: true,
+    });
+    check('admin can mute a waiting viewer by queue entry', muteResult.ok && Boolean(fEntry));
+    await f.waitFor((message) => message.type === 'notify' && message.kind === 'muted', 4000, 'mute notice');
+    await waitFor(async () => {
+      const afterMute = await adminState(adminCookie);
+      return !afterMute.queue.waiting.some((entry) => entry.nickname === 'muter-player');
+    }, 4000, 'muted player removal');
+    check('muting removes the waiting player from the queue', true);
+    f.clear();
+    f.send({ type: 'chat.send', text: 'still here?' });
+    const mutedChat = await f.waitFor(
+      (message) => message.type === 'error' && message.code === 'muted',
+      4000,
+      'muted chat rejection',
+    );
+    check('a muted viewer cannot chat', mutedChat.code === 'muted');
+    f.close();
+    clients.splice(clients.indexOf(f), 1);
+
     c.send({ type: 'chat.send', text: 'persist me' });
     await sleep(600);
     const paused = await adminPost(adminCookie, '/queue/pause', { paused: true });

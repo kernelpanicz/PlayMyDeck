@@ -169,7 +169,7 @@ export function Admin() {
           <h1>Administrator sign in</h1>
           <p>
             The password is generated on first boot and stored in{' '}
-            <code>data/admin-password.txt</code>, or supplied with <code>PMD_ADMIN_PASSWORD</code>.
+            <code>data/admin-password.txt</code>, or supplied with <code>ADMIN_PASSWORD</code>.
           </p>
           {notice && <div className={`inline-alert ${notice.level === 'err' ? 'bad' : 'ok'}`}>{notice.text}</div>}
           {loadError && <div className="inline-alert bad">{loadError}</div>}
@@ -204,7 +204,7 @@ export function Admin() {
   const stream = state.snapshot.stream;
   const stats = state.streamStats;
   const queue = state.queue;
-  const tokenCommand = `sudo ./install.sh --host <host-ip> --port ${state.system.agentPort} --token ${state.system.agentToken}`;
+  const tokenCommand = 'sudo ./install.sh\nsudo nano /etc/playmydeck/agent.json\nsudo systemctl restart playmydeck-agent';
 
   return (
     <div className="page admin">
@@ -366,9 +366,10 @@ export function Admin() {
             </div>
           </div>
           <p className="admin-note">
-            Reachable host addresses from the VM:{' '}
+            In the guest config set <code>host</code> to one of:{' '}
             {state.system.hostAddresses.length ? state.system.hostAddresses.join(', ') : 'none detected'}.
-            In VMware NAT, use the gateway address of the VMnet adapter.
+            In VMware NAT use the gateway of the VMnet adapter, keep port{' '}
+            {state.system.agentPort}, and paste the shared token above.
           </p>
           <div className="action-row">
             <button type="button" className="btn btn-secondary btn-sm" disabled={!agent.connected || busy === 'agent-restart'} onClick={() => void run('agent-restart', () => adminAction('/api/admin/agent/restart'))}>
@@ -442,7 +443,7 @@ export function Admin() {
               ['Current player', queue.current ? `${queue.current.nickname} ${queue.current.claimed ? '(playing)' : '(claiming)'}` : 'nobody'],
               ['Session ends', queue.current?.endsAt ? clockTime(queue.current.endsAt) : '—'],
               ['Claim deadline', queue.current?.claimDeadline ? clockTime(queue.current.claimDeadline) : '—'],
-              ['Average wait', `${settings.sessionSeconds}s turns`],
+              ['Average turn', duration(state.snapshot.queue.averageWaitSeconds)],
             ]}
           />
           <div className="action-row">
@@ -650,7 +651,7 @@ export function Admin() {
                     key={entry.id}
                     type="button"
                     className="btn btn-ghost btn-sm"
-                    onClick={() => void run(`mute-${entry.id}`, () => adminAction('/api/admin/mute', { viewerId: entry.id, nickname: entry.nickname, muted: true }))}
+                    onClick={() => void run(`mute-${entry.id}`, () => adminAction('/api/admin/mute', { entryId: entry.id, nickname: entry.nickname, muted: true }))}
                   >
                     Mute {entry.nickname}
                   </button>

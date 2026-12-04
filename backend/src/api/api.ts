@@ -309,6 +309,10 @@ export async function handleApi(
   }
 
   if (path === '/api/admin/logout' && method === 'POST') {
+    if (!originPermitted(req, origin)) {
+      json(res, 403, { error: 'cross-origin request refused' }, origin);
+      return true;
+    }
     setCookies(res, [adminCookieClear(secureCookies)]);
     json(res, 200, { ok: true }, origin);
     return true;
@@ -418,9 +422,14 @@ export async function handleApi(
       return true;
     }
     case '/api/admin/mute': {
-      const viewerId = typeof body.viewerId === 'string' ? body.viewerId : '';
+      const entryId = typeof body.entryId === 'string' ? body.entryId : '';
+      const viewerId = entryId
+        ? ctx.deck.viewerForEntry(entryId)
+        : typeof body.viewerId === 'string'
+          ? body.viewerId
+          : null;
       const nickname = typeof body.nickname === 'string' ? body.nickname : 'viewer';
-      if (!viewerId) return fail('viewerId is required.');
+      if (!viewerId) return fail(entryId ? 'No such queue entry.' : 'viewerId or entryId is required.');
       ctx.deck.setMuted(viewerId, nickname, Boolean(body.muted));
       json(res, 200, { ok: true }, origin);
       return true;

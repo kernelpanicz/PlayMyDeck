@@ -93,6 +93,8 @@ export function DeckProvider({ children }: { children: React.ReactNode }) {
     }
   });
 
+  const nicknameRef = useRef(nickname);
+  nicknameRef.current = nickname;
   const socketRef = useRef<WebSocket | null>(null);
   const retryRef = useRef(0);
   const stoppedRef = useRef(false);
@@ -169,7 +171,9 @@ export function DeckProvider({ children }: { children: React.ReactNode }) {
         }
         retryRef.current = 0;
         setConnected(true);
-        if (nickname) sendRaw({ type: 'profile.nickname', nickname });
+        if (nicknameRef.current) {
+          sendRaw({ type: 'profile.nickname', nickname: nicknameRef.current });
+        }
         if (wantsVideoRef.current) sendRaw({ type: 'stream.subscribe' });
       };
 
