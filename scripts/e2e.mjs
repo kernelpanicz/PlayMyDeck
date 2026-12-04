@@ -152,6 +152,18 @@ function agentReleaseCount() {
   return agentLog.split(/\r?\n/).filter((line) => line.startsWith('RELEASE_ALL')).length;
 }
 
+function nalTypes(data) {
+  const types = [];
+  for (let index = 0; index + 3 < data.length; index += 1) {
+    if (data[index] === 0 && data[index + 1] === 0 && data[index + 2] === 1) {
+      const header = index + 3;
+      if (header < data.length) types.push(data[header] & 0x1f);
+      index = header;
+    }
+  }
+  return types;
+}
+
 class WsClient {
   constructor(name, cookie = '') {
     this.name = name;
@@ -160,6 +172,7 @@ class WsClient {
     this.binaryFrames = 0;
     this.keyframes = 0;
     this.firstFrameByte = null;
+    this.keyframeFrame = null;
     this.lastFrame = null;
     this.waiters = [];
     this.ws = null;
@@ -186,7 +199,10 @@ class WsClient {
           const frame = Buffer.from(data);
           if (this.binaryFrames === 0) this.firstFrameByte = frame[0];
           this.binaryFrames += 1;
-          if ((frame[0] ?? 0) & 1) this.keyframes += 1;
+          if ((frame[0] ?? 0) & 1) {
+            this.keyframes += 1;
+            if (!this.keyframeFrame) this.keyframeFrame = frame;
+          }
           this.lastFrame = frame;
           return;
         }
@@ -416,6 +432,19 @@ async function main() {
     check('first replayed frame is a keyframe', a.firstFrameByte === 1, `first byte ${a.firstFrameByte}`);
     await waitFor(() => a.keyframes > 0, 3000, 'keyframes');
     check('keyframe flag is set on IDR frames', a.keyframes > 0);
+    const keyframePayload = a.keyframeFrame ? a.keyframeFrame.subarray(8) : null;
+    const types = keyframePayload ? nalTypes(keyframePayload) : [];
+    check(
+      'keyframes are Annex-B with SPS, PPS and an IDR slice',
+      Boolean(
+        keyframePayload &&
+          keyframePayload.subarray(0, 4).equals(Buffer.from([0, 0, 0, 1])) &&
+          types.includes(7) &&
+          types.includes(8) &&
+          types.includes(5),
+      ),
+      `types ${types.slice(0, 12).join(',')}`,
+    );
 
     await waitFor(async () => {
       const live = await (await fetch(`${BASE}/api/status`)).json();

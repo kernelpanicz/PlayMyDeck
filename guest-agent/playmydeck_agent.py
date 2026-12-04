@@ -713,6 +713,7 @@ class Capture:
         self.backend = ""
         self.encoder = "libx264"
         self.sps: bytes | None = None
+        self.pps: bytes | None = None
         self.codec_string: str | None = None
         self.last_keyframe = 0.0
         self.restart_at = 0.0
@@ -933,7 +934,10 @@ class Capture:
             return
         nal_type = unit[0] & 0x1F
         is_slice = nal_type in (1, 5)
-        if is_slice and self.au_has_slice:
+        # x264 can split one picture into several slices. Only a slice with
+        # first_mb_in_slice == 0 (ue(v) starts with a 1 bit) begins a picture.
+        starts_picture = is_slice and (len(unit) < 2 or (unit[1] & 0x80) != 0)
+        if starts_picture and self.au_has_slice:
             self._flush_access_unit()
         if nal_type == 7:
             if self.sps != unit:
@@ -952,10 +956,15 @@ class Capture:
                             "captureBackend": self.backend,
                         }
                     )
+        if nal_type == 8:
+            self.pps = bytes(unit)
         if nal_type == 5:
             self.last_keyframe = time.monotonic()
+            # Keyframes must be self-contained: SPS and PPS in-band before IDR.
             if self.sps and not any((prior[0] & 0x1F) == 7 for prior in self.au):
                 self.au.append(self.sps)
+            if self.pps and not any((prior[0] & 0x1F) == 8 for prior in self.au):
+                self.au.append(self.pps)
         self.au.append(bytes(unit))
         if is_slice:
             self.au_has_slice = True
@@ -963,7 +972,9 @@ class Capture:
     def _flush_access_unit(self) -> None:
         if not self.au:
             return
-        payload = b"".join(self.au)
+        # The browser expects Annex-B; split_nal_units() removed the original
+        # start codes, so restore one per NAL before sending the access unit.
+        payload = b"".join(b"\x00\x00\x00\x01" + unit for unit in self.au)
         keyframe = any((unit[0] & 0x1F) == 5 for unit in self.au)
         self.au = []
         self.au_has_slice = False

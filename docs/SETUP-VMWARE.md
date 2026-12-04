@@ -27,7 +27,7 @@ works before touching the VM.
 | Display | 1280×800, single monitor | matches the Deck layout and capture size |
 | Network | NAT (VMnet8) or Host-only | the guest must reach the host's agent port |
 | Audio | default | not streamed; the agent does not capture audio |
-| Snapshots | keep a clean "agent installed" snapshot | fast recovery after a bad game/session |
+| Snapshots | create one named `playmydeck-clean` (or set `PMD_VM_SNAPSHOT`) | the admin "Reset to snapshot" action needs it |
 
 VMware Tools should be installed in the guest (Bazzite usually includes
 `open-vm-tools`); it improves input and display behaviour, but the PlayMyDeck

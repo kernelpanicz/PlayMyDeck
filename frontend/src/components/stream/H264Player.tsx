@@ -109,15 +109,21 @@ export function H264Player({ stream }: { stream: StreamInfo }) {
         },
       });
 
+      // The relay carries Annex-B access units, not AVCC length-prefixed data.
+      const baseConfig = { codec, avc: { format: 'annexb' } } as VideoDecoderConfig;
       try {
         decoder.configure({
-          codec,
+          ...baseConfig,
           optimizeForLatency: true,
           hardwareAcceleration: 'prefer-hardware',
         });
       } catch {
         try {
-          decoder.configure({ codec, optimizeForLatency: true, hardwareAcceleration: 'no-preference' });
+          decoder.configure({
+            ...baseConfig,
+            optimizeForLatency: true,
+            hardwareAcceleration: 'no-preference',
+          });
         } catch (retryError) {
           setState('error');
           setError(String(retryError));

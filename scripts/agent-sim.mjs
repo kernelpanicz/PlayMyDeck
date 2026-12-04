@@ -59,6 +59,7 @@ function splitNalUnits(buffer) {
 }
 
 let cachedSps = null;
+let cachedPps = null;
 let spsCodec = null;
 
 function codecStringFromSps(sps) {
@@ -101,9 +102,13 @@ function sendFrame(payload, keyframe, ptsMs) {
   void ptsMs;
 }
 
+const ANNEX_B = Buffer.from([0x00, 0x00, 0x00, 0x01]);
+
 function flushAccessUnit() {
   if (state.au.length === 0) return;
-  const payload = Buffer.concat(state.au);
+  // The host and browser expect Annex-B access units, and splitNalUnits()
+  // strips the start codes. Put one back on every NAL.
+  const payload = Buffer.concat(state.au.flatMap((unit) => [ANNEX_B, unit]));
   const keyframe = state.au.some((unit) => (unit[0] & 0x1f) === 5);
   state.au = [];
   state.auHasSlice = false;
@@ -115,8 +120,11 @@ function handleNal(unit) {
   if (unit.length === 0) return;
   const type = unit[0] & 0x1f;
   const isSlice = type === 1 || type === 5;
+  // x264 can split a picture into several slices. A new picture starts only
+  // when first_mb_in_slice == 0, whose ue(v) encoding starts with a 1 bit.
+  const startsPicture = isSlice && (unit.length < 2 || (unit[1] & 0x80) !== 0);
 
-  if (isSlice && state.auHasSlice) flushAccessUnit();
+  if (startsPicture && state.auHasSlice) flushAccessUnit();
   if (type === 7) {
     cachedSps = Buffer.from(unit);
     const codec = codecStringFromSps(unit);
@@ -134,10 +142,16 @@ function handleNal(unit) {
       note(`CONFIG ${codec}`);
     }
   }
+  if (type === 8) {
+    cachedPps = Buffer.from(unit);
+  }
   if (type === 5) {
     // Some encoders emit SPS/PPS once; make every IDR self-contained.
     if (cachedSps && !state.au.some((prior) => (prior[0] & 0x1f) === 7)) {
       state.au.push(cachedSps);
+    }
+    if (cachedPps && !state.au.some((prior) => (prior[0] & 0x1f) === 8)) {
+      state.au.push(cachedPps);
     }
   }
   state.au.push(Buffer.from(unit));
