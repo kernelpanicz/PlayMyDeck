@@ -33,11 +33,11 @@ function viteBin() {
 
 const children = [];
 
-function run(label, command, args, cwd, color) {
+function run(label, command, args, cwd, color, extraEnv = {}) {
   const child = spawn(command, args, {
     cwd,
     stdio: ['ignore', 'pipe', 'pipe'],
-    env: { ...process.env, FORCE_COLOR: '1' },
+    env: { ...process.env, ...extraEnv, FORCE_COLOR: '1' },
   });
   const prefix = `\x1b[${color}m[${label}]\x1b[0m `;
   const pipe = (stream, out) => {
@@ -80,7 +80,11 @@ process.on('SIGINT', () => shutdown(0));
 process.on('SIGTERM', () => shutdown(0));
 
 const backendArgs = isBun ? ['--watch', 'src/index.ts'] : ['--import', 'tsx', 'src/index.ts'];
-run('server', runtime, backendArgs, path.join(repoRoot, 'backend'), '36');
+// The Vite proxy and the backend must agree on this port. Do not inherit an
+// ambient PORT (editors and CI often set one), or /api and /ws break.
+run('server', runtime, backendArgs, path.join(repoRoot, 'backend'), '36', {
+  PORT: '8787',
+});
 
 const vite = viteBin();
 if (!vite) {
