@@ -121,7 +121,8 @@ native Deck gaming session.
 | --- | --- |
 | `bad-token` in the log | Copy the token again from **Admin → Agent token**; the host regenerates only if `data/agent-token.txt` is removed |
 | `Connection refused` | Host firewall, wrong `host`, agent listener not running, or `AGENT_BIND=127.0.0.1` in dev mode |
-| No video, capture error | `journalctl -u playmydeck-agent`; try `"backend": "x11grab"`; confirm `/dev/dri/card0` and that ffmpeg exists |
+| No video, capture error | `journalctl -u playmydeck-agent`; the agent falls back to `x11grab` after 10s without frames; confirm `/dev/dri/card0` and that ffmpeg exists |
+| `x11grab` shows a black desktop | XWayland does not composite native Wayland windows; log out and pick Plasma (X11) at the login screen, or use `kmsgrab` |
 | Gamepad missing in Steam | `ls /dev/uinput`, `modprobe uinput`, check the service is root, then restart Steam |
 | Video plays but input does nothing | The viewer must claim the turn; check the host log for rejected input; verify the game window has focus |
 | Stuck button | The host sends `release-all` on every turn end; restarting the agent also releases everything |

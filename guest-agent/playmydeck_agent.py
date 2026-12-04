@@ -863,7 +863,7 @@ class Capture:
             env = self._capture_env()
             screen_w, screen_h = x11_screen_size(settings.display, env) or (width, height)
             source = [
-                "-f", "x11grab", "-draw_mouse", "0", "-framerate", str(settings.fps),
+                "-f", "x11grab", "-draw_mouse", "1", "-framerate", str(settings.fps),
                 "-video_size", f"{screen_w}x{screen_h}", "-i", settings.display,
                 "-vf", f"scale={width}:{height}",
             ]

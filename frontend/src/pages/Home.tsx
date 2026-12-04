@@ -96,15 +96,27 @@ export function Home() {
             <dl>
               <div>
                 <dt>CPU</dt>
-                <dd>AMD64 virtual · {snapshot?.vm.cpuCores ?? 8} cores</dd>
+                <dd>
+                  AMD64 virtual
+                  {snapshot?.vm.cpuCores ? ` · ${snapshot.vm.cpuCores} cores` : ''}
+                </dd>
               </div>
               <div>
                 <dt>Memory</dt>
-                <dd>{snapshot?.vm.memoryMb ? `${snapshot.vm.memoryMb / 1024} GB` : '16 GB'} virtual RAM</dd>
+                <dd>
+                  {snapshot?.vm.memoryMb
+                    ? `${(snapshot.vm.memoryMb / 1024).toFixed(1)} GB`
+                    : 'Waiting for agent'}{' '}
+                  virtual RAM
+                </dd>
               </div>
               <div>
                 <dt>Display</dt>
-                <dd>1280 × 800 · 16:10 · 60 Hz</dd>
+                <dd>
+                  {snapshot?.vm.resolution && snapshot.vm.resolution !== 'unknown'
+                    ? snapshot.vm.resolution
+                    : 'Waiting for agent'}
+                </dd>
               </div>
               <div>
                 <dt>OS</dt>
@@ -112,7 +124,7 @@ export function Home() {
               </div>
               <div>
                 <dt>GPU</dt>
-                <dd>VMware SVGA II · no passthrough</dd>
+                <dd>{snapshot?.vm.gpu ?? 'VMware SVGA II'}</dd>
               </div>
             </dl>
             <p>

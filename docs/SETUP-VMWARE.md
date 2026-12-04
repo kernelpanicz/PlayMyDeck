@@ -85,6 +85,12 @@ sudo systemctl restart playmydeck-agent
 journalctl -u playmydeck-agent -f
 ```
 
+Host-side shortcut: build a pre-filled bundle (host, port and token included)
+with `PMD_AGENT_HOST=192.168.165.1 bun run agent:bundle`, copy
+`data/playmydeck-agent.tar.gz` into the guest, extract it and run
+`sudo ./install.sh`. After the agent connects, delete the host copy:
+`rm -rf data/agent-bundle data/playmydeck-agent.tar.gz`.
+
 You should see `Virtual input devices ready` and `Connected to host`. On the
 host's admin dashboard the agent card should report connected, with the capture
 backend and input devices.
@@ -154,7 +160,8 @@ unavailable path stays visibly unavailable.
 | `vmrun` not found | Workstation/Player not installed, or set `VMRUN_PATH` |
 | VM not auto-detected | set `VMX_PATH` or `VM_DIR` |
 | Agent connects then `bad-token` | token mismatch; copy it again from the dashboard |
-| No video, `kmsgrab` error | virtual GPU/DRM limitation; try `"backend": "x11grab"` and check `DISPLAY`/`XAUTHORITY` |
+| No video, `kmsgrab` error | virtual GPU/DRM limitation; the agent automatically falls back to `x11grab` after 10s without frames |
+| `x11grab` shows a black desktop | XWayland does not composite native Wayland windows; log out and pick Plasma (X11) at the login screen, or use `kmsgrab` |
 | Capture dies with EGL/DRM errors | try an X11 session, or verify `/dev/dri/card0` exists in the guest |
 | Steam does not see the pad | `/dev/uinput` missing or service not root; `modprobe uinput`; restart Steam |
 | Input works in Plasma but not in a game | the game window does not have focus, or Steam Input is disabled for that game |
