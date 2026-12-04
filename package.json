@@ -1,0 +1,26 @@
+{
+  "name": "playmydeck",
+  "version": "1.0.0",
+  "private": true,
+  "description": "PlayMyDeck — a shared virtual Steam Deck (Bazzite) streamed to the browser, with a public queue and remote controller.",
+  "type": "module",
+  "workspaces": [
+    "backend",
+    "frontend"
+  ],
+  "engines": {
+    "node": ">=20.11"
+  },
+  "scripts": {
+    "dev": "bun scripts/dev.mjs",
+    "dev:node": "node scripts/dev.mjs",
+    "build": "bun scripts/build.mjs",
+    "build:node": "node scripts/build.mjs",
+    "start": "bun backend/src/index.ts",
+    "start:node": "node --import tsx backend/src/index.ts",
+    "typecheck": "bun x tsc --noEmit -p backend/tsconfig.json && bun x tsc --noEmit -p frontend/tsconfig.json",
+    "test": "bun scripts/e2e.mjs",
+    "test:e2e": "bun scripts/e2e.mjs",
+    "agent:test": "bun scripts/agent-sim.mjs"
+  }
+}
