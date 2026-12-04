@@ -45,26 +45,9 @@ for (const name of files) {
 }
 fs.chmodSync(path.join(bundle, 'install.sh'), 0o755);
 
-const config = {
-  host,
-  port: 8790,
-  token,
-  mouseScale: 1.0,
-  video: {
-    backend: 'auto',
-    display: ':0',
-    width: 1280,
-    height: 800,
-    fps: 60,
-    bitrateKbps: 5000,
-    keyframeIntervalMs: 1000,
-    encoder: 'libx264',
-  },
-  sessionSwitch: {
-    gaming: 'steamos-session-select gamescope',
-    desktop: 'steamos-session-select plasma',
-  },
-};
+// Keep one source of truth for the video/session defaults.
+const example = JSON.parse(fs.readFileSync(path.join(source, 'agent.json.example'), 'utf8'));
+const config = { ...example, host, port: 8790, token };
 fs.writeFileSync(path.join(bundle, 'agent.json'), `${JSON.stringify(config, null, 2)}\n`, {
   mode: 0o600,
 });
@@ -83,6 +66,8 @@ const checks = [
   ['x11grab finds XAUTHORITY', agent.includes('find_xauthority')],
   ['capture watchdog is present', agent.includes('def _watch')],
   ['prefilled agent.json is included', fs.existsSync(path.join(bundle, 'agent.json'))],
+  ['prefilled host is correct', config.host === host],
+  ['prefilled token is present', config.token === token],
   ['service unit is included', fs.existsSync(path.join(bundle, 'playmydeck-agent.service'))],
 ];
 for (const [label, ok] of checks) {

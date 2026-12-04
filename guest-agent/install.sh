@@ -62,6 +62,8 @@ if [[ ! -f "$CONFIG_FILE" ]]; then
   install -d -m 0700 "$CONFIG_DIR"
   if [[ -f "$HERE/agent.json" ]]; then
     install -m 0600 "$HERE/agent.json" "$CONFIG_FILE"
+    # Do not leave a second token-bearing copy in /tmp or the transfer folder.
+    rm -f "$HERE/agent.json"
     echo "==> Installed the pre-filled agent configuration"
   else
     install -m 0600 "$HERE/agent.json.example" "$CONFIG_FILE"
