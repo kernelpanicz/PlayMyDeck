@@ -20,8 +20,10 @@ CONFIG_DIR=/etc/playmydeck
 CONFIG_FILE="$CONFIG_DIR/agent.json"
 
 echo "==> Installing PlayMyDeck guest agent"
+echo "    Bazzite Gaming Mode has no terminal; switch to Desktop Mode and open Konsole."
 
 missing=()
+FFMPEG_LAYERED=0
 command -v ffmpeg >/dev/null 2>&1 || missing+=("ffmpeg")
 python3 -c 'import evdev' >/dev/null 2>&1 || missing+=("python3-evdev")
 
@@ -33,11 +35,21 @@ if ((${#missing[@]} > 0)); then
       echo "Run: sudo rpm-ostree install ${missing[*]} && sudo systemctl reboot" >&2
       exit 1
     }
+    printf '%s\n' "${missing[@]}" | grep -qx ffmpeg && FFMPEG_LAYERED=1
     NEEDS_REBOOT=1
   elif command -v dnf >/dev/null 2>&1; then
     dnf install -y "${missing[@]}"
   else
     echo "Install ${missing[*]} with your package manager, then re-run." >&2
+    exit 1
+  fi
+fi
+
+if [[ "$FFMPEG_LAYERED" != "1" ]]; then
+  if ! ffmpeg -hide_banner -encoders 2>/dev/null | grep -qE '[[:space:]]libx264[[:space:]]'; then
+    echo "ffmpeg does not provide the libx264 encoder." >&2
+    echo "On Bazzite install the full ffmpeg build, then re-run:" >&2
+    echo "  sudo rpm-ostree install ffmpeg && sudo systemctl reboot" >&2
     exit 1
   fi
 fi

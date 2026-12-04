@@ -31,8 +31,9 @@ The wire protocol is specified in [../docs/agent-protocol.md](../docs/agent-prot
 
 ## Install
 
-Copy this directory into the guest (VMware shared folder, `scp`, or `git clone`),
-then:
+Bazzite boots into Gaming Mode, which has no terminal. Switch to **Desktop Mode**
+(Steam → Power → Switch to Desktop) and open **Konsole** first. Copy this
+directory into the guest (VMware shared folder, `scp`, or `git clone`), then:
 
 ```bash
 sudo ./install.sh
@@ -84,7 +85,7 @@ synthetic ffmpeg pattern and is never chosen automatically.
 | Backend | Use when | Notes |
 | --- | --- | --- |
 | `kmsgrab` | Wayland/KWin (the normal Bazzite session) | Needs `/dev/dri/card0` and `CAP_SYS_ADMIN`; works without a portal. Virtual GPUs vary; if it fails the agent falls back to x11grab. |
-| `x11grab` | X11 session, or as a fallback | Needs the session's `DISPLAY`/`XAUTHORITY`; the service sets `DISPLAY=:0`. |
+| `x11grab` | X11 session, or as a fallback | Finds the active session's `XAUTHORITY`, asks `xrandr` for the real screen size and scales it to the configured output. |
 | `test` | Checking the link before installing the VM | A test pattern, never a claim of real capture. |
 
 The encoder is **software libx264** (`ultrafast`, `zerolatency`). There is no

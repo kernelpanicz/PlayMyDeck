@@ -47,7 +47,8 @@ agent and `/dev/uinput`.
 
 ## 3. Guest network and the agent
 
-Inside the VM:
+Inside the VM, switch from Gaming Mode to **Desktop Mode** (Steam → Power →
+Switch to Desktop) and open Konsole; Gaming Mode has no terminal.
 
 ```bash
 ip -4 addr show                  # note your subnet, e.g. 192.168.165.139/24

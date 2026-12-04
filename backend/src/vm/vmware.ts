@@ -78,13 +78,14 @@ function parseVmx(text: string): VmxInfo {
     if (raw === undefined) return null;
     return raw === 'true' || raw === '1';
   };
-  const vramKb = int('svga.vramSize');
+  // VMware stores svga.vramSize in bytes despite the historical name.
+  const vramBytes = int('svga.vramSize');
   return {
     displayName: values.get('displayName') ?? null,
     memsizeMb: int('memsize'),
     numvcpus: int('numvcpus'),
     coresPerSocket: int('cpuid.coresPerSocket'),
-    vramMb: vramKb ? Math.round(vramKb / 1024) : null,
+    vramMb: vramBytes ? Math.round(vramBytes / (1024 * 1024)) : null,
     guestOs: values.get('guestOS') ?? null,
     threeD: bool('mks.enable3d'),
   };
@@ -153,7 +154,8 @@ export class VmwareWorkstationController implements VmController {
       vmxPath: this.vmx,
       state: 'unknown',
       os: 'Bazzite KDE Plasma (SteamOS-like)',
-      displayMode: 'gaming',
+      // The VMX does not tell us which session is running; only the guest agent does.
+      displayMode: 'unknown',
       resolution: 'unknown',
       controllerConnected: false,
       controllerName: null,
@@ -298,7 +300,7 @@ export class VmwareWorkstationController implements VmController {
       name: info?.displayName ?? this.name,
       vmxPath: vmx,
       state: running ? 'running' : 'stopped',
-      os: info?.guestOs?.includes('linux') ? 'Bazzite KDE Plasma (SteamOS-like)' : 'Bazzite KDE Plasma (SteamOS-like)',
+      os: 'Bazzite KDE Plasma (SteamOS-like)',
       displayMode: this.cachedStatus.displayMode,
       resolution: this.cachedStatus.resolution,
       controllerConnected: this.cachedStatus.controllerConnected,

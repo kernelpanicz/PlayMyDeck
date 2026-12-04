@@ -73,7 +73,7 @@ export type InputEvent =
   | { t: 'wheel'; dy: number };
 
 export type StreamQuality = 'low' | 'balanced' | 'high';
-export type DeckMode = 'gaming' | 'desktop';
+export type DeckMode = 'gaming' | 'desktop' | 'unknown';
 export type ViewerRole = 'viewer' | 'player' | 'admin';
 export type ProviderMode = 'dev' | 'live';
 

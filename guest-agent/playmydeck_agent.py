@@ -26,6 +26,7 @@ encoding; VAAPI may be added later once it has been verified on the VM's GPU.
 from __future__ import annotations
 
 import argparse
+import glob
 import json
 import os
 import queue
@@ -697,6 +698,51 @@ def codec_string_from_sps(sps: bytes) -> str | None:
     return "avc1.%02x%02x%02x" % (sps[1], sps[2], sps[3])
 
 
+def find_xauthority() -> str | None:
+    """Find the active session's X cookie so a root service can use x11grab."""
+    patterns = (
+        "/run/user/*/xauth_*",
+        "/run/user/*/.Xauthority",
+        "/run/user/*/gdm/Xauthority",
+        "/home/*/.Xauthority",
+        "/root/.Xauthority",
+    )
+    paths: list[str] = []
+    for pattern in patterns:
+        for candidate in glob.glob(pattern):
+            if os.path.isfile(candidate):
+                paths.append(candidate)
+    if not paths:
+        return None
+    try:
+        paths.sort(key=os.path.getmtime, reverse=True)
+    except OSError:
+        pass
+    return paths[0]
+
+
+def x11_screen_size(display: str, env: dict[str, str]) -> tuple[int, int] | None:
+    """Ask xrandr for the real screen size instead of assuming 1280x800."""
+    command = ["xrandr", "--current", "--display", display]
+    try:
+        result = subprocess.run(
+            command,
+            env={**env, "LC_ALL": "C"},
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            timeout=3,
+            text=True,
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    match = re.search(r"current\s+(\d+)\s*x\s*(\d+)", result.stdout or "")
+    if not match:
+        return None
+    width, height = int(match.group(1)), int(match.group(2))
+    return (width, height) if width >= 320 and height >= 200 else None
+
+
 class Capture:
     """Owns ffmpeg, parses access units and feeds framed video to the link."""
 
@@ -723,6 +769,8 @@ class Capture:
         self.au: list[bytes] = []
         self.au_has_slice = False
         self.backends = self._candidate_backends()
+        self.last_data_at = 0.0
+        self.watchdog_fired = False
 
     def _candidate_backends(self) -> list[str]:
         requested = (self.settings.backend or "auto").lower()
@@ -789,6 +837,18 @@ class Capture:
             except OSError:
                 pass
 
+    def _capture_env(self) -> dict[str, str]:
+        env = dict(os.environ)
+        env["DISPLAY"] = self.settings.display
+        if not env.get("XAUTHORITY"):
+            auth = find_xauthority()
+            if auth:
+                env["XAUTHORITY"] = auth
+                log("info", f"Using XAUTHORITY {auth} for x11grab")
+            else:
+                log("warn", "No XAUTHORITY found; x11grab may not be able to read the screen")
+        return env
+
     def _command(self, backend: str) -> list[str]:
         settings = self.settings
         width, height = settings.width, settings.height
@@ -800,9 +860,12 @@ class Capture:
                 "-vf", f"hwdownload,format=bgr0,scale={width}:{height}",
             ]
         elif backend == "x11grab":
+            env = self._capture_env()
+            screen_w, screen_h = x11_screen_size(settings.display, env) or (width, height)
             source = [
                 "-f", "x11grab", "-draw_mouse", "0", "-framerate", str(settings.fps),
-                "-video_size", f"{width}x{height}", "-i", settings.display,
+                "-video_size", f"{screen_w}x{screen_h}", "-i", settings.display,
+                "-vf", f"scale={width}:{height}",
             ]
         else:
             source = [
@@ -842,6 +905,7 @@ class Capture:
                     stdout=subprocess.PIPE,
                     stderr=subprocess.PIPE,
                     bufsize=0,
+                    env=self._capture_env() if backend == "x11grab" else None,
                 )
             except FileNotFoundError:
                 self._error("ffmpeg is not installed; video capture is unavailable.")
@@ -858,8 +922,14 @@ class Capture:
             self.buffer = b""
             self.au = []
             self.au_has_slice = False
+            self.last_data_at = time.monotonic()
+            self.watchdog_fired = False
             stderr_thread = threading.Thread(target=self._read_stderr, args=(process,), daemon=True)
             stderr_thread.start()
+            watchdog = threading.Thread(
+                target=self._watch, args=(process, started, self.frames), daemon=True
+            )
+            watchdog.start()
 
             try:
                 self._read_frames(process)
@@ -879,6 +949,14 @@ class Capture:
                 # the encoder; that is not a capture failure and must not cause
                 # a false error or a backend fallback.
                 continue
+            if self.watchdog_fired:
+                self.state = "error"
+                self._error(f"Capture backend '{backend}' produced no video for 10s.")
+                if len(self.backends) > 1 and index + 1 < len(self.backends):
+                    index += 1
+                    failures = 0
+                    log("warn", f"Falling back to capture backend '{self.backends[index]}'")
+                    continue
             lived = time.monotonic() - started
             self.state = "error"
             self._error(f"Capture backend '{backend}' stopped; check the agent log.")
@@ -893,6 +971,21 @@ class Capture:
             deadline = time.monotonic() + delay
             while self.running and not self.link.closed.is_set() and time.monotonic() < deadline:
                 time.sleep(0.2)
+
+    def _watch(self, process: subprocess.Popen[bytes], started: float, frames_at_start: int) -> None:
+        """Kill a backend that stays alive but never yields a usable frame."""
+        while self.running and not self.link.closed.is_set():
+            if process.poll() is not None or self.restart.is_set():
+                return
+            now = time.monotonic()
+            no_frames = self.frames == frames_at_start and now - started > 10
+            stalled = self.last_data_at > 0 and now - self.last_data_at > 10
+            if no_frames or stalled:
+                self.watchdog_fired = True
+                log("warn", "No video data for 10s; restarting capture")
+                self._kill()
+                return
+            time.sleep(0.5)
 
     def _read_stderr(self, process: subprocess.Popen[bytes]) -> None:
         if not process.stderr:
@@ -916,6 +1009,8 @@ class Capture:
                     return
                 continue
             chunk = os.read(fd, 65536)
+            if chunk:
+                self.last_data_at = time.monotonic()
             if not chunk:
                 return
             self.buffer += chunk
