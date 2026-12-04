@@ -48,13 +48,19 @@ install -m 0644 "$HERE/playmydeck-agent.service" /etc/systemd/system/playmydeck-
 
 if [[ ! -f "$CONFIG_FILE" ]]; then
   install -d -m 0700 "$CONFIG_DIR"
-  install -m 0600 "$HERE/agent.json.example" "$CONFIG_FILE"
-  echo
-  echo "!! Edit $CONFIG_FILE first:"
-  echo "   - host:  the PlayMyDeck host's address on the VMware network"
-  echo "            (VMnet8 gateway, usually 192.168.x.1; check with 'ip route')"
-  echo "   - token: copy it from the PlayMyDeck admin dashboard"
-  echo
+  if [[ -f "$HERE/agent.json" ]]; then
+    install -m 0600 "$HERE/agent.json" "$CONFIG_FILE"
+    echo "==> Installed the pre-filled agent configuration"
+  else
+    install -m 0600 "$HERE/agent.json.example" "$CONFIG_FILE"
+    echo
+    echo "!! Edit $CONFIG_FILE first:"
+    echo "   - host:  the host's VMware adapter address, usually 192.168.x.1"
+    echo "            (VMnet8 on Windows). Do NOT use the guest's default"
+    echo "            gateway (usually .2); that is the NAT device, not the host."
+    echo "   - token: copy it from the PlayMyDeck admin dashboard"
+    echo
+  fi
 fi
 
 if [[ ! -e /dev/uinput ]]; then

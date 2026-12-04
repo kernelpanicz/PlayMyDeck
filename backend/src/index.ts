@@ -96,7 +96,9 @@ function streamInfo(): StreamInfo {
     simulated: false,
     available: false,
     reason:
-      'The guest agent is not connected. Start the Bazzite VM and the PlayMyDeck agent inside it.',
+      cachedVm.state === 'running'
+        ? 'The guest agent is not connected. Install and start the PlayMyDeck agent inside the running Bazzite VM.'
+        : 'The guest agent is not connected. Start the Bazzite VM and the PlayMyDeck agent inside it.',
     width: quality.width,
     height: quality.height,
     fps: quality.fps,

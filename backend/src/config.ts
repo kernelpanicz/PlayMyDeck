@@ -159,7 +159,13 @@ export function loadConfig(): AppConfig {
     ]),
   );
 
-  const dataDir = ensureDir(path.resolve(str('DATA_DIR', path.join(REPO_ROOT, 'data'))));
+  // Resolve relative DATA_DIR values against the repository, not the process
+  // cwd: the dev runner starts the backend with cwd=backend, while `bun run
+  // start` runs from the root, and both must use the same queue/secrets.
+  const dataDirSetting = str('DATA_DIR', 'data');
+  const dataDir = ensureDir(
+    path.isAbsolute(dataDirSetting) ? dataDirSetting : path.resolve(REPO_ROOT, dataDirSetting),
+  );
 
   const adminPasswordFile = path.join(dataDir, 'admin-password.txt');
   const envAdminPassword = str('ADMIN_PASSWORD');

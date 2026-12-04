@@ -29,7 +29,18 @@ export function Layout({ children }: { children: React.ReactNode }) {
   }, [children]);
 
   const simulated = snapshot?.server.simulated ?? false;
+  const agentConnected = snapshot?.stream.agentConnected ?? false;
+  const deckOnline = simulated || agentConnected;
   const viewers = snapshot?.server.viewers ?? 0;
+  const linkLabel = !connected
+    ? 'reconnecting'
+    : !snapshot
+      ? 'connecting'
+      : simulated
+        ? 'simulation online'
+        : agentConnected
+          ? 'deck online'
+          : 'agent offline';
 
   return (
     <div className="site">
@@ -59,9 +70,18 @@ export function Layout({ children }: { children: React.ReactNode }) {
             ))}
           </nav>
           <div className="nav-actions">
-            <span className={`conn-pill ${connected ? 'is-online' : 'is-offline'}`}>
+            <span
+              className={`conn-pill ${connected && deckOnline ? 'is-online' : 'is-offline'}`}
+              title={
+                !connected
+                  ? 'Reconnecting to the PlayMyDeck server'
+                  : deckOnline
+                    ? 'The deck is online'
+                    : 'Connected to PlayMyDeck, but the guest agent is offline'
+              }
+            >
               <i aria-hidden="true" />
-              {connected ? (simulated ? 'simulation online' : 'deck online') : 'reconnecting'}
+              {linkLabel}
             </span>
             <span className="viewer-pill" title="Spectators connected now">
               {viewers} watching

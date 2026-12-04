@@ -47,12 +47,14 @@ journalctl -u playmydeck-agent -f
 layered with `rpm-ostree`; the script tells you when a reboot is needed.
 
 Get the token from **Admin → Agent token** on the host, and set `host` to the
-host's address as seen from the VM. On VMware NAT the default gateway is the
-host:
+**host's VMware adapter**, normally the `.1` address of the VM's subnet. It is
+**not** the guest's default gateway: on VMware NAT the gateway (usually `.2`) is
+the NAT device, not the host. On Windows, `ipconfig` shows it as
+`VMware Network Adapter VMnet8`:
 
 ```bash
-ip route | grep default        # e.g. default via 192.168.237.1
-nc -vz 192.168.237.1 8790      # should say succeeded
+ip -4 addr show                # note your subnet, e.g. 192.168.165.139/24
+nc -vz 192.168.165.1 8790      # the host adapter, should say succeeded
 ```
 
 ## Configuration

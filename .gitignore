@@ -1,6 +1,7 @@
 node_modules/
 dist/
 data/
+guest-agent/agent.json
 .env
 .env.local
 *.log

@@ -50,9 +50,14 @@ agent and `/dev/uinput`.
 Inside the VM:
 
 ```bash
-ip route | grep default          # VMware NAT gateway = host address
-ping -c1 <gateway>
+ip -4 addr show                  # note your subnet, e.g. 192.168.165.139/24
+ping -c1 192.168.165.1           # the host's VMnet8 adapter, not the gateway
 ```
+
+The agent's `host` is the **host's VMware adapter** (normally the `.1` address of
+the guest's subnet; on Windows, `ipconfig` → `VMware Network Adapter VMnet8`).
+It is not the guest's default gateway: on VMware NAT that gateway (usually `.2`)
+is the NAT device, not the host.
 
 Install the agent (copy the `guest-agent` folder into the VM first):
 
